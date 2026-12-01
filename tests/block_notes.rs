@@ -329,7 +329,7 @@ fn cart_app(notes: NoteStore) -> App {
     // The fixture's pane lines, checked without notes so none sits between rows.
     let rows = pane(&mut new_app(NoteStore::in_memory()));
     assert!(rows[2].contains("2 +   if (percent"), "{}", rows[2]);
-    assert!(rows[6].contains("3       -   return"), "{}", rows[6]);
+    assert!(rows[6].contains("3   -   return"), "{}", rows[6]);
     new_app(notes)
 }
 
@@ -699,8 +699,8 @@ fn a_block_from_a_removed_line_to_context_past_hidden_comments_is_saved_as_selec
     assert_eq!(app.cursor, 2);
     press(&mut app, &[j(), j(), j(), j(), j(), j(), j()]);
     let rows = pane(&mut app);
-    assert!(rows[9].contains("9       - const r8"), "{}", rows[9]);
-    assert!(rows[10].contains("14     6   const b"), "{}", rows[10]);
+    assert!(rows[9].contains("9    - const r8"), "{}", rows[9]);
+    assert!(rows[10].contains("14  6   const b"), "{}", rows[10]);
     press(&mut app, &[v(), j()]);
     assert_eq!(
         block_status(&mut app),
@@ -722,9 +722,9 @@ fn a_block_from_a_removed_line_to_context_past_hidden_comments_is_saved_as_selec
     assert_eq!(note.place(), "`p.ts` (removed line 9 to line 6)");
 
     let rows = pane(&mut app);
-    assert!(rows[8].contains("8       - const r7"), "{}", rows[8]);
-    assert!(rows[9].contains("9       -▎const r8"), "{}", rows[9]);
-    assert!(rows[10].contains("14     6  ▎const b"), "{}", rows[10]);
+    assert!(rows[8].contains("8    - const r7"), "{}", rows[8]);
+    assert!(rows[9].contains("9    -▎const r8"), "{}", rows[9]);
+    assert!(rows[10].contains("14  6  ▎const b"), "{}", rows[10]);
     assert!(
         rows[11].contains("✎ removed 9 to 6 · probe"),
         "{}",
@@ -768,7 +768,7 @@ fn a_block_from_a_change_to_context_past_a_hidden_comment_keeps_both_sides() {
 
     let rows = pane(&mut app);
     assert!(!rows[1].contains('▎'), "{}", rows[1]);
-    assert!(rows[2].contains("2       -▎const x = 1"), "{}", rows[2]);
+    assert!(rows[2].contains("2   -▎const x = 1"), "{}", rows[2]);
     assert!(rows[3].contains("2 +▎const x = 2"), "{}", rows[3]);
     for (row, text) in [(4, "const b"), (5, "const c"), (6, "const d")] {
         assert!(rows[row].contains(&format!("▎{text}")), "{}", rows[row]);
@@ -806,7 +806,7 @@ fn a_block_from_context_above_a_hidden_comment_down_to_a_removed_line_covers_tha
     for (row, text) in [(1, "const p"), (2, "const q"), (3, "const r")] {
         assert!(rows[row].contains(&format!("▎{text}")), "{}", rows[row]);
     }
-    assert!(rows[4].contains("5       -▎const x = 1"), "{}", rows[4]);
+    assert!(rows[4].contains("5   -▎const x = 1"), "{}", rows[4]);
     assert!(rows[5].contains("✎ 1 to removed 5 · zz"), "{}", rows[5]);
     assert!(rows[6].contains("5 + const x = 2"), "{}", rows[6]);
     assert!(!rows[6].contains('▎'), "{}", rows[6]);
@@ -868,11 +868,11 @@ fn a_block_note_sits_under_its_last_row_still_shown_when_moved_rows_collapse() {
     };
     assert_eq!(
         at(&rows, "✎ 2 to removed 6 · x"),
-        at(&rows, "6       -▎fn other") + 1
+        at(&rows, "6    -▎fn other") + 1
     );
     press(&mut app, &[KeyCode::Char('M')]);
     let rows = pane(&mut app);
-    assert!(rows[2].contains("2     2  ▎k2"), "{}", rows[2]);
+    assert!(rows[2].contains("2  2  ▎k2"), "{}", rows[2]);
     assert!(rows[3].contains("✎ 2 to removed 6 · x"), "{}", rows[3]);
     assert!(rows[4].contains("✎ on k2"), "{}", rows[4]);
     assert!(rows[5].contains("lines moved to line 8"), "{}", rows[5]);
@@ -984,7 +984,7 @@ fn a_block_saved_as_selected_keeps_its_lines_when_reopened_with_every_layer_show
         &mut app,
         &[KeyCode::Char('a'), KeyCode::Char('g'), j(), j()],
     );
-    assert!(pane(&mut app)[2].contains("2       -▎const x = 1"));
+    assert!(pane(&mut app)[2].contains("2   -▎const x = 1"));
     press(
         &mut app,
         &[KeyCode::Char('m'), KeyCode::Char('!'), KeyCode::Enter],

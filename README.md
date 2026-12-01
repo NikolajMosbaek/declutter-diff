@@ -232,7 +232,7 @@ declutter --markdown hidden                # start with Markdown files left out
   `--base` picks another. Naming the main branch itself, or any other revision, compares it
   with your working tree.
 
-The file list's title says what is being compared (`origin/main...feature/login`, `PR 42`).
+The right end of the diff's top line says what is being compared (`origin/main...feature/login`, `PR 42`).
 
 Viewer keys, grouped as on the `?` screen:
 
@@ -242,6 +242,7 @@ Viewer keys, grouped as on the `?` screen:
 |-----|--------|
 | `↑` `↓` / `j` `k` | move through the files, or the diff's line cursor |
 | `←` `→` / `Tab` / `Enter` | switch between the file list and the diff |
+| `z` | hide the file list to give the diff the whole width; going back to the list shows it again |
 | `]` `[` | next / previous change, on into the next file |
 | `}` `{` | next / previous file |
 | `Space` `b` | page down / up |

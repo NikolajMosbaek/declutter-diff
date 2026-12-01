@@ -10,7 +10,7 @@ use ratatui::crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, Ke
 use ratatui::layout::{Constraint, Flex, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style, Stylize};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Clear, List, ListItem, ListState, Paragraph};
+use ratatui::widgets::{Block, Borders, Clear, List, ListItem, ListState, Paragraph};
 use ratatui::{DefaultTerminal, Frame};
 
 use crate::diff::{Row, RowKind};
@@ -36,6 +36,7 @@ const KEYS: [&[KeyGroup]; 2] = [
             &[
                 ("↑ ↓  j k", "move: files, or the diff cursor"),
                 ("← →  Tab ⏎", "switch pane"),
+                ("z", "hide / show the file list"),
                 ("] [", "next / previous change (on across files)"),
                 ("} {", "next / previous file"),
                 ("Space  b", "page down / up"),
@@ -168,6 +169,8 @@ pub struct App {
     /// The last search, highlighted in the diff until cleared with Esc.
     pub search: Option<String>,
     pub show_help: bool,
+    /// The file list is drawn; `z` hides it to give the diff the whole width.
+    pub show_files: bool,
     /// A one-off message for the status bar, cleared by the next key.
     pub message: Option<String>,
     pub clipboard: Clipboard,
@@ -183,7 +186,8 @@ pub struct App {
     pub root: PathBuf,
     /// A file and line to open in the editor, for the run loop to carry out.
     pub open_request: Option<(PathBuf, usize)>,
-    /// What is being reviewed, shown over the file list: "origin/main...feature", "PR 7".
+    /// What is being reviewed, shown on the right of the diff's top line:
+    /// "origin/main...feature", "PR 7".
     pub title: String,
     pub palette: Palette,
     /// Colour code by syntax; off leaves only the diff's own colouring.
@@ -227,6 +231,7 @@ impl App {
             selection: None,
             search: None,
             show_help: false,
+            show_files: true,
             message: None,
             clipboard: system_clipboard,
             moves: Moves::new(),
@@ -320,18 +325,17 @@ impl App {
             KeyCode::Char('q') => self.quit = true,
             KeyCode::Char('?') => self.show_help = true,
             KeyCode::Esc => match self.focus {
-                Focus::Diff => self.focus = Focus::Files,
+                Focus::Diff => self.focus_files(),
                 Focus::Files => self.search = None,
             },
 
             KeyCode::Right | KeyCode::Enter => self.focus = Focus::Diff,
-            KeyCode::Left => self.focus = Focus::Files,
-            KeyCode::Tab | KeyCode::BackTab => {
-                self.focus = match self.focus {
-                    Focus::Files => Focus::Diff,
-                    Focus::Diff => Focus::Files,
-                }
-            }
+            KeyCode::Left => self.focus_files(),
+            KeyCode::Tab | KeyCode::BackTab => match self.focus {
+                Focus::Files => self.focus = Focus::Diff,
+                Focus::Diff => self.focus_files(),
+            },
+            KeyCode::Char('z') => self.toggle_files(),
             KeyCode::Down | KeyCode::Char('j') => match self.focus {
                 Focus::Files => self.select(self.selected.saturating_add(1)),
                 Focus::Diff => self.move_cursor(self.cursor.saturating_add(1)),
@@ -675,6 +679,21 @@ impl App {
             index + 1,
             matches.len()
         ));
+    }
+
+    /// Moves to the file list, showing it again if `z` hid it.
+    fn focus_files(&mut self) {
+        self.focus = Focus::Files;
+        self.show_files = true;
+    }
+
+    /// `z`: hides the file list, giving the diff the whole width, or shows it again.
+    /// Hiding it from the list moves into the diff: the arrows must act on what is seen.
+    fn toggle_files(&mut self) {
+        self.show_files = !self.show_files;
+        if !self.show_files {
+            self.focus = Focus::Diff;
+        }
     }
 
     /// Opens the note editor on the cursor's line, pre-filled with any note already
@@ -1065,6 +1084,19 @@ impl App {
                 empty_message(file, self.layers.into())
             ));
         }
+        // Line numbers as wide as the largest shown, so no column goes to padding;
+        // notes and moved-block markers start where the code does.
+        let digits = view
+            .hunks
+            .iter()
+            .flat_map(|hunk| &hunk.rows)
+            .flat_map(|row| [row.old_line, row.new_line])
+            .flatten()
+            .max()
+            .unwrap_or(1)
+            .to_string()
+            .len();
+        let indent = code_column(digits);
 
         let mut out = DiffView {
             lines: Vec::new(),
@@ -1150,7 +1182,7 @@ impl App {
                     }
                     push(
                         &mut out,
-                        Line::from(format!("              {marker}{hint}"))
+                        Line::from(format!("{}{marker}{hint}", " ".repeat(indent)))
                             .fg(Color::Cyan)
                             .italic(),
                         None,
@@ -1169,6 +1201,7 @@ impl App {
                     &mut out,
                     row_line(
                         row,
+                        digits,
                         barred[hunk_index][row_index],
                         moved.is_some(),
                         self.search.as_deref(),
@@ -1181,7 +1214,7 @@ impl App {
                 );
                 if let Some(anchor) = anchor {
                     for note in under.get(&(hunk_index, row_index)).into_iter().flatten() {
-                        for line in note_lines(note, self.diff_width) {
+                        for line in note_lines(note, self.diff_width, indent) {
                             push(&mut out, line, Some(anchor.clone()), None, Some(hunk_index));
                         }
                     }
@@ -1193,11 +1226,18 @@ impl App {
     }
 }
 
-/// How far a note is indented under its line.
-const NOTE_INDENT: usize = 14;
+/// The narrowest the file list gets, so " Files " and a short name still fit.
+const MIN_FILES_WIDTH: u16 = 12;
 
-/// A note under its line: its text wrapped to the pane, a draft marked as one.
-fn note_lines(note: &Note, width: usize) -> Vec<Line<'static>> {
+/// Where a row's code starts, after line numbers `digits` wide: both numbers with a
+/// space after each, the sign, and the column for the block bar.
+fn code_column(digits: usize) -> usize {
+    2 * (digits + 1) + 2
+}
+
+/// A note under its line, indented `indent` to start under the code: its text wrapped
+/// to the pane, a draft marked as one.
+fn note_lines(note: &Note, width: usize, indent: usize) -> Vec<Line<'static>> {
     let label = if note.is_block() {
         format!("{} · ", note.label())
     } else {
@@ -1208,7 +1248,7 @@ fn note_lines(note: &Note, width: usize) -> Vec<Line<'static>> {
     } else {
         format!("✎ {label}")
     };
-    let width = width.saturating_sub(NOTE_INDENT + 2).max(20);
+    let width = width.saturating_sub(indent + 2).max(20);
     let style = if note.draft {
         Style::new().fg(Color::Yellow).italic()
     } else {
@@ -1218,7 +1258,7 @@ fn note_lines(note: &Note, width: usize) -> Vec<Line<'static>> {
     wrap(&format!("{marker}{}", note.text.trim()), width)
         .into_iter()
         .map(|text| {
-            let indent = if first { NOTE_INDENT } else { NOTE_INDENT + 2 };
+            let indent = if first { indent } else { indent + 2 };
             first = false;
             Line::from(format!("{}{text}", " ".repeat(indent))).style(style)
         })
@@ -1293,17 +1333,18 @@ fn anchor_of(row: &Row) -> Option<Anchor> {
     })
 }
 
-/// One diff row: line numbers, sign, and the code coloured by syntax (when `syntax` is
-/// on and the file has a grammar), changed words and search matches.
+/// One diff row: line numbers `digits` wide, sign, and the code coloured by syntax (when
+/// `syntax` is on and the file has a grammar), changed words and search matches.
 fn row_line(
     row: &Row,
+    digits: usize,
     bar: bool,
     moved: bool,
     search: Option<&str>,
     palette: &Palette,
     syntax: bool,
 ) -> Line<'static> {
-    let number = |n: Option<usize>| n.map_or("     ".to_string(), |n| format!("{n:>5}"));
+    let number = |n: Option<usize>| n.map_or(" ".repeat(digits), |n| format!("{n:>digits$}"));
     let (sign, sign_colour, line, emphasis) = match (row.kind, moved) {
         (RowKind::Context, _) => (' ', Color::Reset, Style::new(), Style::new()),
         // Moved lines get their own tint: nothing about them changed but their place.
@@ -1407,9 +1448,6 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         Constraint::Length(1),
     ])
     .areas(frame.area());
-    let [files_area, diff_area] =
-        Layout::horizontal([Constraint::Percentage(30), Constraint::Min(20)]).areas(main);
-
     let items: Vec<ListItem> = app
         .visible
         .iter()
@@ -1436,26 +1474,48 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
             }
         })
         .collect();
-    let mut list_state =
-        ListState::default().with_selected((!app.visible.is_empty()).then_some(app.selected));
-    frame.render_stateful_widget(
-        List::new(items)
-            .block(pane(
-                if app.title.is_empty() {
-                    " Files ".to_string()
-                } else {
-                    format!(" {} ", app.title)
-                },
-                app.focus == Focus::Files,
-            ))
-            .highlight_style(Style::new().add_modifier(Modifier::REVERSED)),
-        files_area,
-        &mut list_state,
-    );
+    // Every column the file list doesn't need goes to the diff: the list is as wide as
+    // its longest entry and its borders, at most 30% of the screen, and none when hidden.
+    let files_width = if app.show_files {
+        let longest = items.iter().map(ListItem::width).max().unwrap_or(0) as u16;
+        (longest + 2).max(MIN_FILES_WIDTH).min(main.width * 3 / 10)
+    } else {
+        0
+    };
+    let [files_area, diff_area] =
+        Layout::horizontal([Constraint::Length(files_width), Constraint::Min(20)]).areas(main);
+    if app.show_files {
+        let mut list_state =
+            ListState::default().with_selected((!app.visible.is_empty()).then_some(app.selected));
+        frame.render_stateful_widget(
+            List::new(items)
+                .block(pane(" Files ".to_string(), app.focus == Focus::Files))
+                .highlight_style(Style::new().add_modifier(Modifier::REVERSED)),
+            files_area,
+            &mut list_state,
+        );
+    }
 
-    app.diff_height = diff_area.height.saturating_sub(2) as usize;
-    // Inside the borders, less the cursor's gutter.
-    app.diff_width = diff_area.width.saturating_sub(3) as usize;
+    // Only a top line, for the titles: side borders would take columns from the code,
+    // and the status line already closes the pane off below.
+    let title = app
+        .current()
+        .map(|file| format!(" {} [{}] ", file.path, file.tag()))
+        .unwrap_or_default();
+    let title_width = Span::raw(title.as_str()).width();
+    let mut diff_block = pane(title, app.focus == Focus::Diff).borders(Borders::TOP);
+    // What is being reviewed, on the right of the same line: there whether or not the
+    // file list is, and dropped before it would crowd out the file's path.
+    if !app.title.is_empty() {
+        let compared = Line::from(format!(" {} ", app.title)).right_aligned();
+        if title_width + compared.width() + 2 <= diff_area.width as usize {
+            diff_block = diff_block.title(compared);
+        }
+    }
+    let diff_inner = diff_block.inner(diff_area);
+    app.diff_height = diff_inner.height as usize;
+    // Less the cursor's column.
+    app.diff_width = diff_inner.width.saturating_sub(1) as usize;
     // Built once per frame: everything below that reads the diff pane reads this.
     let view = app.diff_view();
     app.cursor = app.cursor.min(view.lines.len().saturating_sub(1));
@@ -1484,13 +1544,9 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
             Line::from(spans).style(line.style)
         })
         .collect();
-    let title = app
-        .current()
-        .map(|file| format!(" {} [{}] ", file.path, file.tag()))
-        .unwrap_or_default();
     frame.render_widget(
         Paragraph::new(lines)
-            .block(pane(title, app.focus == Focus::Diff))
+            .block(diff_block)
             .scroll((app.scroll.min(u16::MAX as usize) as u16, 0)),
         diff_area,
     );
