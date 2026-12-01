@@ -336,17 +336,18 @@ fn a_draft_shows_as_one_until_opened_and_keeps_its_lines() {
     let mut app = rate_app(notes);
     let key = |code| KeyEvent::from(code);
 
-    let shown = screen(&mut app, 150, 16);
+    // Narrow enough for the second paragraph to wrap after "where it is".
+    let shown = screen(&mut app, 115, 16);
     assert!(
         shown.contains("✎ draft · A fraction now, not a percentage."),
         "{shown}"
     );
     assert!(
-        shown.contains("│                 Every caller still passes 5"),
+        shown.contains("│         Every caller still passes 5"),
         "{shown}"
     );
     assert!(
-        shown.contains("│                 shown, and divide where it is read."),
+        shown.contains("│         shown, and divide where it is read."),
         "wrapped, under the text: {shown}"
     );
     assert!(
