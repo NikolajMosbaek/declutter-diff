@@ -2,12 +2,15 @@
 //! module — and two ways to use it:
 //!
 //! - `cargo run --example demo` draws the viewer on it into an in-memory terminal and
-//!   writes each frame as an SVG to `docs/images/`, so the screenshots are reproducible
+//!   writes each frame as an SVG to `target/images/`, so the screenshots are reproducible
 //!   and always match the current UI;
 //! - `cargo run --example demo -- repo <dir>` creates a git repository at `<dir>` with
 //!   the change on a `feature/cart-discount` branch, for recording `docs/demo.tape`;
 //! - `cargo run --example demo -- pr <dir>` stages the change as pull request 42 of a
 //!   pretend `github.com/acme/shop`, served from a local repository, for `docs/pr.tape`.
+//!
+//! The README shows the pictures from the `declutter-diff-assets` repository, which keeps
+//! them out of this one's history; `docs/publish-images.sh` pushes `target/images/` there.
 
 use std::fmt::Write;
 use std::fs;
@@ -246,14 +249,14 @@ fn pull_request(dir: &Path) -> std::io::Result<()> {
 }
 
 fn screenshots() -> std::io::Result<()> {
-    fs::create_dir_all("docs/images")?;
+    fs::create_dir_all("target/images")?;
 
     // Everything shown: what a plain diff looks like.
     let all = Layers {
         comments: LayerMode::Shown,
         ..Layers::default()
     };
-    save("docs/images/everything.svg", &mut app(all))?;
+    save("target/images/everything.svg", &mut app(all))?;
 
     // Comments and logging hidden, cursor in the diff, with a review note.
     let mut decluttered = app(Layers {
@@ -281,11 +284,11 @@ fn screenshots() -> std::io::Result<()> {
     for _ in 0..5 {
         press(&mut decluttered, KeyCode::Down);
     }
-    save("docs/images/decluttered.svg", &mut decluttered)?;
+    save("target/images/decluttered.svg", &mut decluttered)?;
 
     // Only the comments: reviewing what the AI wrote about its code.
     save(
-        "docs/images/comments-only.svg",
+        "target/images/comments-only.svg",
         &mut app(Layers {
             comments: LayerMode::Only,
             ..Layers::default()
@@ -295,7 +298,7 @@ fn screenshots() -> std::io::Result<()> {
     // The key help.
     let mut help = app(Layers::default());
     press(&mut help, KeyCode::Char('?'));
-    save("docs/images/keys.svg", &mut help)?;
+    save("target/images/keys.svg", &mut help)?;
     Ok(())
 }
 

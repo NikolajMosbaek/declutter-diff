@@ -1,7 +1,7 @@
-# Records docs/images/demo.gif:  vhs docs/demo.tape   (from the repository root)
+# Records target/images/demo.gif:  mkdir -p target/images && vhs docs/demo.tape   (from the repository root)
 # Needs vhs (brew install vhs). The demo change comes from examples/demo.rs.
 
-Output docs/images/demo.gif
+Output target/images/demo.gif
 
 Set Shell "bash"
 Set FontSize 15

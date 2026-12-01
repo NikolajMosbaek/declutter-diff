@@ -1,8 +1,8 @@
-# Records docs/images/pr.gif:  vhs docs/pr.tape   (from the repository root)
+# Records target/images/pr.gif:  mkdir -p target/images && vhs docs/pr.tape   (from the repository root)
 # The pull request is pretend: `cargo run --example demo -- pr` serves it from a local
 # repository and replaces `gh` with a stub, so nothing is fetched from or posted to GitHub.
 
-Output docs/images/pr.gif
+Output target/images/pr.gif
 
 Set Shell "bash"
 Set FontSize 15
