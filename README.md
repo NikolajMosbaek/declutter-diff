@@ -32,25 +32,25 @@ declutter                                     # the branch you're on, against ma
 
 ## What it looks like
 
-![declutter reviewing a branch: comments toggled on, off and alone, a search, a review note, the formatting layer and the key help](https://raw.githubusercontent.com/NikolajMosbaek/declutter-diff/main/docs/images/demo.gif)
+![declutter reviewing a branch: comments toggled on, off and alone, a search, a review note, the formatting layer and the key help](https://raw.githubusercontent.com/NikolajMosbaek/declutter-diff-assets/main/demo.gif)
 
 An AI-written change to a small cart module, everything shown — the way a plain diff
 reads:
 
-![Everything shown: doc comments, line comments and a logging call surround the changed code](https://raw.githubusercontent.com/NikolajMosbaek/declutter-diff/main/docs/images/everything.svg)
+![Everything shown: doc comments, line comments and a logging call surround the changed code](https://raw.githubusercontent.com/NikolajMosbaek/declutter-diff-assets/main/everything.svg)
 
 The same change with comments and logging hidden (`c`, `l`): only the code is left, with a
 review note (`m`) on the line that needs a decision:
 
-![Comments and logging hidden: only the changed code is left, with one review note](https://raw.githubusercontent.com/NikolajMosbaek/declutter-diff/main/docs/images/decluttered.svg)
+![Comments and logging hidden: only the changed code is left, with one review note](https://raw.githubusercontent.com/NikolajMosbaek/declutter-diff-assets/main/decluttered.svg)
 
 Comments only (`C`) — check what the AI claims its code does, on its own:
 
-![Comments only: the doc block and line comments the change added](https://raw.githubusercontent.com/NikolajMosbaek/declutter-diff/main/docs/images/comments-only.svg)
+![Comments only: the doc block and line comments the change added](https://raw.githubusercontent.com/NikolajMosbaek/declutter-diff-assets/main/comments-only.svg)
 
 `?` lists every key:
 
-![The key help over the viewer](https://raw.githubusercontent.com/NikolajMosbaek/declutter-diff/main/docs/images/keys.svg)
+![The key help over the viewer](https://raw.githubusercontent.com/NikolajMosbaek/declutter-diff-assets/main/keys.svg)
 
 The pictures are drawn by the viewer itself — see [Development](#development) to redraw them.
 
@@ -82,7 +82,7 @@ note sits under the last one, starting with the range: `✎ 11–13 · Should 10
 
 Each note lands on its line in the PR, posted under your own account:
 
-![Opening a pull request by URL, leaving a note, and posting it when quitting](https://raw.githubusercontent.com/NikolajMosbaek/declutter-diff/main/docs/images/pr.gif)
+![Opening a pull request by URL, leaving a note, and posting it when quitting](https://raw.githubusercontent.com/NikolajMosbaek/declutter-diff-assets/main/pr.gif)
 
 <sub>The recording uses a pretend `acme/shop` served from a local repository — see
 `docs/pr.tape`.</sub>
